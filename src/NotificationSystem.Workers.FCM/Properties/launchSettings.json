@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "NotificationSystem.Workers.FCM": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5083",
+      "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development" }
+    }
+  }
+}

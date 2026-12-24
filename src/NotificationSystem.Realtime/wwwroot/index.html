@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notification System demo</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header>
+    <h1>Notification System demo</h1>
+    <p id="status" role="status" data-state="disconnected">Not connected</p>
+  </header>
+
+  <main>
+    <section aria-labelledby="session-title">
+      <h2 id="session-title">Session</h2>
+      <form id="sign-in">
+        <label for="user">User</label>
+        <input id="user" value="user-123" maxlength="100" required autocomplete="off">
+        <button>Sign in and connect</button>
+      </form>
+      <div class="row">
+        <button id="disconnect" type="button" disabled>Disconnect</button>
+        <button id="reconnect" type="button" disabled>Reconnect</button>
+      </div>
+      <p class="hint">Open a second tab with the same user: both receive every notification. Disconnect, send something, then
+        reconnect: the missed notifications come from the inbox API.</p>
+
+      <h2>Send notifications</h2>
+      <form id="send">
+        <label for="type">Type</label>
+        <select id="type"></select>
+        <label for="language">Language</label>
+        <select id="language"><option value="en">English</option><option value="ar">Arabic</option></select>
+        <label for="count">How many</label>
+        <input id="count" type="number" min="1" max="500" value="1">
+        <button>Send to this user</button>
+      </form>
+      <button id="send-mixed" type="button">Send one of each type, lowest rank first</button>
+      <p class="hint">After sending a mix, the push log shows how ranking changes the order of arrival. The effect is visible only for
+        messages that wait in the outbox or a queue together.</p>
+
+      <h2>Deduplication</h2>
+      <button id="duplicate" type="button" disabled>Repeat the last push</button>
+      <p class="hint">Hands the last SignalR message to the client a second time, as a redelivery would. It is counted and ignored.</p>
+    </section>
+
+    <section aria-labelledby="inbox-title">
+      <div class="row spread">
+        <h2 id="inbox-title">Inbox <span id="unread" class="badge" aria-label="unread">0</span></h2>
+        <span class="row">
+          <label class="inline"><input id="unread-only" type="checkbox"> Unread only</label>
+          <button id="read-all" type="button" disabled>Mark all as read</button>
+        </span>
+      </div>
+      <ul id="inbox"></ul>
+      <p id="empty">Sign in to see notifications.</p>
+      <button id="more" type="button" hidden>Load older</button>
+    </section>
+
+    <section aria-labelledby="log-title">
+      <h2 id="log-title">Client log</h2>
+      <dl>
+        <div><dt>Pushes received</dt><dd id="pushes">0</dd></div>
+        <div><dt>Duplicates ignored</dt><dd id="duplicates">0</dd></div>
+        <div><dt>Recovered after reconnecting</dt><dd id="recovered">0</dd></div>
+      </dl>
+      <ol id="log" reversed></ol>
+    </section>
+  </main>
+
+  <script src="lib/signalr.min.js"></script>
+  <script src="app.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+flowchart TB
+    host["Developer machine (127.0.0.1 only)"]
+    subgraph net["Docker Compose network: backend"]
+        sql[("sqlserver<br/>volume sqlserver-data")]
+        rmq["rabbitmq<br/>volume rabbitmq-data"]
+        mig["migrator<br/>runs once, then exits"]
+        api["api"]
+        out["outbox-worker"]
+        rt["realtime<br/>hub, consumer, demo client"]
+        fcm["fcm-worker"]
+        dash["dashboard<br/>profile: observability"]
+    end
+    host -- ":5080" --> api
+    host -- ":5081" --> rt
+    host -- ":15672" --> rmq
+    host -. ":18888" .-> dash
+    sql -- "healthy" --> mig
+    mig -- "completed" --> api & out & rt & fcm
+    rmq -- "healthy" --> out & rt & fcm
+    api & out & rt & fcm -. "OTLP" .-> dash

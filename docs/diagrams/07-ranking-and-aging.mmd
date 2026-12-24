@@ -1,0 +1,11 @@
+flowchart LR
+    type["NotificationType<br/>base score 0-100"] --> snap["Copied to the outbox row<br/>never changed afterwards"]
+    snap --> calc["Effective score, calculated<br/>inside the claim query<br/>min(100, base + floor(wait / 5 min) x 2)"]
+    clock["Waiting time<br/>now - CreatedAtUtc"] --> calc
+    calc --> order["Claim order<br/>score, then oldest"]
+    order --> band{"Score band"}
+    band -- "81-100" --> p3["Priority 3"]
+    band -- "61-80" --> p2["Priority 2"]
+    band -- "31-60" --> p1["Priority 1"]
+    band -- "0-30" --> p0["Priority 0"]
+    p3 & p2 & p1 & p0 --> q["RabbitMQ queue<br/>priority is now fixed, aging stops"]

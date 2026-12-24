@@ -1,0 +1,13 @@
+# Sends through real Firebase. Needs secrets/firebase-service-account.json.
+#   docker compose -f docker-compose.yml -f docker-compose.firebase.yml up --build
+services:
+  fcm-worker:
+    environment:
+      Fcm__Provider: Firebase
+      Fcm__ProjectId: ${FIREBASE_PROJECT_ID:-}
+      Fcm__CredentialsPath: /run/secrets/firebase
+    secrets: [firebase]
+
+secrets:
+  firebase:
+    file: ./secrets/firebase-service-account.json

@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "NotificationSystem.Workers.Outbox": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5082",
+      "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development" }
+    }
+  }
+}

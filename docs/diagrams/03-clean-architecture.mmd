@@ -1,0 +1,16 @@
+flowchart TB
+    subgraph hosts["Hosts (composition roots)"]
+        api["API"]
+        realtime["Realtime"]
+        wo["Workers.Outbox"]
+        wf["Workers.FCM"]
+    end
+    infra["Infrastructure<br/>EF Core, RabbitMQ, Firebase, JWT, OpenTelemetry"]
+    app["Application<br/>use cases, ranking options, outbox dispatcher, delivery processor, ports"]
+    domain["Domain<br/>entities, state rules, ranking formula, backoff"]
+    contracts["Contracts<br/>message, hub and API types"]
+
+    api & realtime & wo & wf --> infra
+    infra --> app
+    app --> domain
+    app --> contracts

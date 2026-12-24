@@ -1,0 +1,26 @@
+sequenceDiagram
+    autonumber
+    participant C as Producer
+    participant A as Notification API
+    participant H as CreateNotificationHandler
+    participant D as SQL Server
+    C->>A: POST /api/notifications + Idempotency-Key
+    Note over A: Validate JWT<br/>and producer role
+    A->>H: CreateNotificationCommand
+    Note over H: Validate the request
+    H->>D: Look up (caller, idempotency key)
+    alt Key already used
+        H-->>C: 202 with the first notification's id, duplicate = true<br/>(422 if the content differs)
+    else New
+        H->>D: Read type and active templates
+        Note over H: Choose language, render<br/>title and body per channel
+        rect rgb(232, 240, 252)
+            Note over H,D: One transaction
+            H->>D: NotificationMessages, NotificationContents
+            H->>D: NotificationRecipients
+            H->>D: NotificationDeliveries (recipient x channel)
+            H->>D: OutboxMessages (one per delivery)
+        end
+        H-->>C: 202 Accepted, status Pending
+    end
+    Note over C,D: RabbitMQ, SignalR and FCM are not involved

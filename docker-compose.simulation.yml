@@ -1,0 +1,21 @@
+# Used by scripts/simulate-failure.sh. Shorter leases make recovery visible within seconds, and *_CRASH_AT kills a
+# worker the first time it reaches a chosen point. Fault injection is not available when the environment is Production.
+#
+# "init" makes the service an ordinary child process. Linux ignores a kill signal that process 1 sends to itself.
+services:
+  outbox-worker:
+    init: true
+    environment:
+      FaultInjection__CrashAt: ${OUTBOX_CRASH_AT:-None}
+      Outbox__BatchSize: ${OUTBOX_BATCH_SIZE:-100}
+      Outbox__LockDurationSeconds: 8
+      Outbox__PublisherConfirmationTimeoutSeconds: 5
+
+  fcm-worker:
+    init: true
+    environment:
+      FaultInjection__CrashAt: ${CONSUMER_CRASH_AT:-None}
+      Delivery__LeaseSeconds: 8
+      Delivery__ProviderTimeoutSeconds: 5
+      Serilog__MinimumLevel__Override__NotificationSystem.Infrastructure.Push: Debug
+    ports: ["127.0.0.1:${FCM_WORKER_PORT:-5083}:8080"]

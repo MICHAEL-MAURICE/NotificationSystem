@@ -1,0 +1,13 @@
+flowchart TB
+    a["A. RabbitMQ is down"] --> a1["Rows stay Pending,<br/>no attempt is used"] --> a2["Published after reconnecting"]
+    b["B. Publisher dies after the claim"] --> b1["Row stays Processing<br/>until the lease expires"] --> b2["Another cycle publishes it"]
+    c["C. Publisher dies after publishing"] --> c1["Lease expires,<br/>published a second time"] --> c2["Consumer finds a finished<br/>inbox row and only acks"]
+    d["D. Consumer dies after the claim"] --> d1["RabbitMQ redelivers,<br/>live lease: deferred"] --> d2["Lease expired:<br/>taken over and sent"]
+    e["E. Consumer dies after sending"] --> e1["Nothing records the send"] --> e2["Sent again.<br/>Clients deduplicate by notification id"]
+    f["F. FCM is down"] --> f1["Retry queues with backoff,<br/>SignalR is unaffected"] --> f2["Delivered later, or<br/>dead-lettered and replayable"]
+    classDef bad fill:#fde8e6,stroke:#b3362b,color:#1a1a1a
+    classDef ok fill:#e5f4ea,stroke:#2e7d4f,color:#1a1a1a
+    classDef warn fill:#fff3d6,stroke:#a87400,color:#1a1a1a
+    class a,b,c,d,e,f bad
+    class a2,b2,c2,d2,f2 ok
+    class e2 warn

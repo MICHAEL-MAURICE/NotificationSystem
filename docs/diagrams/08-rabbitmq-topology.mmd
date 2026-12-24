@@ -1,0 +1,11 @@
+flowchart LR
+    pub["Outbox publisher"] --> ex{{"notifications.exchange<br/>direct"}}
+    ex -- "notifications.signalr" --> qs["notifications.signalr.queue<br/>x-max-priority 3"]
+    ex -- "notifications.fcm" --> qf["notifications.fcm.queue<br/>x-max-priority 3"]
+    qs --> cs["Realtime consumer"]
+    qf --> cf["FCM consumer"]
+    cs & cf -- "transient failure:<br/>confirmed copy" --> rex{{"notifications.retry.exchange<br/>direct"}}
+    rex --> rq["notifications.&lt;channel&gt;.retry.&lt;5|30|120|600&gt;s.queue<br/>TTL, no consumer"]
+    rq -- "expired: back through<br/>notifications.exchange" --> ex
+    qs & qf -- "rejected" --> dlx{{"notifications.dlx<br/>direct"}}
+    dlx --> dlq["notifications.&lt;channel&gt;.dlq<br/>kept 14 days"]

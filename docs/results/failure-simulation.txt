@@ -1,0 +1,63 @@
+Starting the stack with the simulation settings...
+
+=== Scenario A: RabbitMQ is unavailable while the API receives requests
+  PASS  the API accepted 3 notifications without a broker
+  outbox while the broker is down: Pending, publish attempts 0
+  PASS  they wait in the outbox and no attempt was used
+  PASS  all were delivered after the broker returned
+
+=== Scenario B: the outbox worker crashes after claiming, before publishing
+  PASS  the message was delivered after the lease expired
+        22:18:08.431 FTL [notification-outbox-worker] Fault injection: killing the process at OutboxAfterClaim 
+        22:18:16.442 WRN [notification-outbox-worker] Recovered 1 outbox messages from an expired lease 
+  PASS  the worker process was killed and restarted once
+  outbox: Published, publish attempts 2
+  PASS  the second attempt published it
+  PASS  the provider was called once
+
+=== Scenario C: the outbox worker crashes after publishing, before recording it
+  PASS  the message was delivered
+        22:18:30.610 INF [notification-fcm-worker] Message f431b79c-13c3-cdb9-74da-01a2aa2262e4 received (priority 1, redelivered False) adec8a70e639482ebbea8a630ed8e78a
+        22:18:39.460 INF [notification-fcm-worker] Message f431b79c-13c3-cdb9-74da-01a2aa2262e4 received (priority 1, redelivered False) adec8a70e639482ebbea8a630ed8e78a
+        22:18:39.610 INF [notification-fcm-worker] Duplicate message f431b79c-13c3-cdb9-74da-01a2aa2262e4 ignored (AlreadySucceeded) adec8a70e639482ebbea8a630ed8e78a
+  outbox: Published, publish attempts 2
+  PASS  it was published twice
+  PASS  the consumer recognized the duplicate and called the provider once
+
+=== Scenario D: a consumer crashes after claiming, before delivering
+  PASS  the message was delivered after the consumer lease expired
+        22:18:57.223 FTL [notification-fcm-worker] Fault injection: killing the process at ConsumerAfterClaim 7ec44aa9f077463ebe6404932426fb77
+        22:18:58.822 INF [notification-fcm-worker] Message be03e663-3044-908c-777d-01a2aa22c8d1 received (priority 1, redelivered True) 7ec44aa9f077463ebe6404932426fb77
+        22:19:00.837 INF [notification-fcm-worker] Message be03e663-3044-908c-777d-01a2aa22c8d1 is being processed elsewhere; checking again in 00:00:05.2776742 7ec44aa9f077463ebe6404932426fb77
+  PASS  the process was killed and restarted once
+  PASS  the provider was called once
+
+=== Scenario E: a consumer crashes after the provider accepted, before recording it
+  PASS  the delivery was completed after a restart
+        22:19:25.663 DBG [notification-fcm-worker] Fake FCM: 1 of 1 devices accepted delivery e4cc1773-7692-ba88-2a94-01a2aa2334af 4b4c525ab5d94976a8ec8a565850a7da
+        22:19:25.784 FTL [notification-fcm-worker] Fault injection: killing the process at ConsumerAfterDelivery 4b4c525ab5d94976a8ec8a565850a7da
+        22:19:34.364 DBG [notification-fcm-worker] Fake FCM: 1 of 1 devices accepted delivery e4cc1773-7692-ba88-2a94-01a2aa2334af 4b4c525ab5d94976a8ec8a565850a7da
+  calls to the provider for this one delivery: 2
+  PASS  the provider was called twice: this window cannot be closed (docs/17-Delivery-Guarantees.md)
+
+=== Scenario F: FCM is unavailable while SignalR keeps working
+  PASS  SignalR was dispatched during the outage
+  PASS  FCM waits for a retry
+  overall status: Processing
+  PASS  FCM was delivered after the outage
+  FCM attempts: UNAVAILABLE, Succeeded
+
+=== Scenario G: an important message overtakes a backlog
+  created:   LikeReceived LikeReceived CommentCreated MentionCreated SecurityAlert
+  published: SecurityAlert MentionCreated CommentCreated LikeReceived LikeReceived
+  PASS  published by rank, not by age
+
+=== Scenario H: waiting raises the effective score (calculated when read; the stored base score stays 20)
+  LikeReceived,   100 minutes old: base 20, effective 60
+  LikeReceived,    50 minutes old: base 20, effective 40
+  CommentCreated,  0 minutes old: base 50, effective 50
+  PASS  100 minutes add 40 points
+  published: LikeReceived CommentCreated LikeReceived
+  PASS  the oldest one overtook the comment, the younger one did not
+
+All checks passed.

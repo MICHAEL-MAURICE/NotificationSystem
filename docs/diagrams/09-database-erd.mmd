@@ -1,0 +1,113 @@
+erDiagram
+    NotificationTypes ||--o{ NotificationTemplates : "has versions"
+    NotificationTypes ||--o{ NotificationMessages : classifies
+    NotificationMessages ||--|{ NotificationContents : "rendered per channel"
+    NotificationTemplates ||--o{ NotificationContents : "rendered from"
+    NotificationMessages ||--|{ NotificationRecipients : "inbox entry"
+    NotificationRecipients ||--|{ NotificationDeliveries : "per channel"
+    NotificationDeliveries ||--|{ OutboxMessages : "published by"
+    NotificationDeliveries ||--o{ NotificationDeliveryAttempts : history
+    NotificationDeliveries ||--o{ NotificationDeviceDeliveries : "FCM only"
+    Devices ||--o{ NotificationDeviceDeliveries : receives
+    Devices |o--o{ NotificationDeliveryAttempts : "tried on"
+    NotificationDeliveries ||..o{ ProcessedMessages : "no foreign key"
+    NotificationDeliveries |o..o{ FailedMessages : "no foreign key"
+
+    NotificationTypes {
+        guid Id PK
+        string Name UK
+        byte SupportedChannels "flags"
+        int BaseRankingScore "0-100"
+        bool IsActive
+    }
+    NotificationTemplates {
+        guid Id PK
+        guid NotificationTypeId FK
+        byte Channel
+        string Language
+        string TitleTemplate
+        string BodyTemplate
+        int Version
+        bool IsActive "one per type, channel, language"
+    }
+    NotificationMessages {
+        guid Id PK
+        guid NotificationTypeId FK
+        int BaseRankingScore "copied"
+        string CorrelationId
+        string CreatedBy "UK with key"
+        string IdempotencyKey UK
+        string RequestHash
+    }
+    NotificationContents {
+        guid NotificationId PK
+        byte Channel PK
+        string Title
+        string Body
+        guid TemplateId FK
+        int TemplateVersion
+    }
+    NotificationRecipients {
+        guid Id PK
+        guid NotificationId FK
+        string UserId "UK with notification"
+        bool IsRead
+        datetime ReadAtUtc
+    }
+    NotificationDeliveries {
+        guid Id PK
+        guid NotificationRecipientId FK
+        byte Channel "UK with recipient, sequence"
+        int Sequence
+        byte Status
+        int AttemptCount
+        rowversion RowVersion
+    }
+    OutboxMessages {
+        guid Id PK "is the MessageId"
+        guid NotificationDeliveryId FK
+        string Payload
+        int BaseRankingScore
+        datetime CreatedAtUtc
+        datetime AvailableAtUtc
+        byte Status
+        string LockOwner
+        datetime LockedUntilUtc
+    }
+    ProcessedMessages {
+        guid Id PK
+        guid MessageId UK
+        string ConsumerName UK
+        byte Status
+        string LockOwner "fencing token"
+        datetime LockedUntilUtc
+    }
+    NotificationDeviceDeliveries {
+        guid Id PK
+        guid NotificationDeliveryId FK "UK with device"
+        guid DeviceId FK
+        byte Status
+        string ProviderMessageId
+    }
+    NotificationDeliveryAttempts {
+        guid Id PK
+        guid NotificationDeliveryId FK
+        guid DeviceId FK "null for SignalR"
+        int AttemptNumber
+        byte Status
+        string ErrorCode
+    }
+    Devices {
+        guid Id PK
+        string UserId
+        string DeviceToken
+        string TokenHash UK
+        bool IsActive
+    }
+    FailedMessages {
+        guid Id PK
+        guid MessageId
+        byte Category
+        string Payload
+        datetime ReplayedAtUtc
+    }

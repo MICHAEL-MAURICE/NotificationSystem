@@ -1,0 +1,28 @@
+sequenceDiagram
+    autonumber
+    participant R as RabbitMQ
+    participant C as DeliveryProcessor
+    participant D as SQL Server
+    participant P as SignalR or FCM
+    R->>C: Deliver (not acknowledged)
+    C->>D: INSERT ProcessedMessages (unique MessageId + ConsumerName)<br/>or take over a retry or an expired lease
+    alt Already finished
+        C-->>R: Ack, nothing is sent
+    else Another consumer holds a live lease
+        C->>R: Copy to a retry queue, then ack
+    else Claimed
+        C->>D: Delivery = Processing, load content
+        C->>P: Send (with time limit)
+        P-->>C: Result
+        Note over C,D: A crash here repeats the send
+        rect rgb(232, 240, 252)
+            C->>D: One transaction: delivery status, attempts,<br/>ProcessedMessages result (only with our lock token)
+        end
+        alt Succeeded
+            C-->>R: Ack
+        else Transient failure
+            C->>R: Copy to a retry queue (confirmed), then ack
+        else Permanent failure or attempts used up
+            C-->>R: Reject, goes to the dead-letter queue
+        end
+    end

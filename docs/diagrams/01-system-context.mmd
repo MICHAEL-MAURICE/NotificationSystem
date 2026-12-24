@@ -1,0 +1,16 @@
+flowchart LR
+    producer["Business services<br/>(role: producer)"]
+    admin["Operators<br/>(role: admin)"]
+    user["Signed-in user<br/>browser or app"]
+    system["Notification System"]
+    fcm["Firebase Cloud Messaging<br/>(or the development provider)"]
+    device["User's devices"]
+    idp["Identity provider<br/>issues JWTs"]
+
+    producer -- "POST /api/notifications" --> system
+    admin -- "types, templates, ranking,<br/>failed messages" --> system
+    user -- "inbox, read state, devices" --> system
+    system -- "SignalR push while online" --> user
+    system -- "push request" --> fcm
+    fcm -- "push" --> device
+    idp -. "signing keys" .-> system

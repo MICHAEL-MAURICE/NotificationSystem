@@ -1,0 +1,132 @@
+# Local development stack. Start it with: docker compose up --build
+# Production needs its own configuration: see docs/19-Docker-and-Deployment.md.
+name: notification-system
+
+x-app: &app
+  restart: unless-stopped
+  stop_grace_period: 40s # longer than the 30 seconds the services take at most to finish running work
+  networks: [backend]
+
+x-environment: &environment
+  ASPNETCORE_ENVIRONMENT: Development
+  ConnectionStrings__NotificationDb: "Server=sqlserver;Database=NotificationSystem;User Id=sa;Password=${MSSQL_SA_PASSWORD:-Local_Dev_Passw0rd};TrustServerCertificate=True"
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+
+x-rabbitmq-environment: &rabbitmq-environment
+  RabbitMq__HostName: rabbitmq
+  RabbitMq__UserName: ${RABBITMQ_USER:-notifications}
+  RabbitMq__Password: ${RABBITMQ_PASSWORD:-local-dev-password}
+
+x-depends-on: &depends-on
+  migrator: { condition: service_completed_successfully }
+  rabbitmq: { condition: service_healthy }
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-Local_Dev_Passw0rd}
+      MSSQL_MEMORY_LIMIT_MB: 3072
+    ports: ["127.0.0.1:${MSSQL_PORT:-1433}:1433"]
+    volumes: [sqlserver-data:/var/opt/mssql]
+    networks: [backend]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  rabbitmq:
+    # Pinned: priority behaviour differs between versions. See docs/11-RabbitMQ-Architecture.md.
+    image: rabbitmq:4.3.9-management
+    hostname: rabbitmq # part of the node name, and so of the data directory
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-notifications}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-local-dev-password}
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    networks: [backend]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 15s
+
+  # Applies the EF Core migrations, adds the default types and templates, then exits.
+  migrator:
+    image: notification-system/api
+    build: { context: ., dockerfile: docker/Dockerfile, target: api }
+    command: ["--migrate"]
+    environment: *environment
+    depends_on:
+      sqlserver: { condition: service_healthy }
+    networks: [backend]
+    restart: "no"
+
+  api:
+    <<: *app
+    image: notification-system/api
+    build: { context: ., dockerfile: docker/Dockerfile, target: api }
+    environment:
+      <<: *environment
+      Authentication__SigningKey: ${JWT_SIGNING_KEY:-local-development-signing-key-not-a-secret}
+      Authentication__EnableDevelopmentTokens: "true"
+      Cors__AllowedOrigins__0: http://localhost:${REALTIME_PORT:-5081}
+      Cors__AllowedOrigins__1: http://127.0.0.1:${REALTIME_PORT:-5081}
+    ports: ["127.0.0.1:${API_PORT:-5080}:8080"]
+    depends_on:
+      migrator: { condition: service_completed_successfully }
+
+  outbox-worker:
+    <<: *app
+    image: notification-system/outbox-worker
+    build: { context: ., dockerfile: docker/Dockerfile, target: outbox-worker }
+    environment:
+      <<: [*environment, *rabbitmq-environment]
+    depends_on: *depends-on
+
+  # Hosts the SignalR hub, the SignalR queue consumer and the demonstration client.
+  realtime:
+    <<: *app
+    image: notification-system/realtime
+    build: { context: ., dockerfile: docker/Dockerfile, target: realtime }
+    environment:
+      <<: [*environment, *rabbitmq-environment]
+      Authentication__SigningKey: ${JWT_SIGNING_KEY:-local-development-signing-key-not-a-secret}
+      Demo__ApiBaseUrl: http://localhost:${API_PORT:-5080}
+    ports: ["127.0.0.1:${REALTIME_PORT:-5081}:8080"]
+    depends_on: *depends-on
+
+  fcm-worker:
+    <<: *app
+    image: notification-system/fcm-worker
+    build: { context: ., dockerfile: docker/Dockerfile, target: fcm-worker }
+    environment:
+      <<: [*environment, *rabbitmq-environment]
+      Fcm__Provider: Fake
+      Fcm__FakeLatencyMilliseconds: ${FCM_FAKE_LATENCY:-20}
+    depends_on: *depends-on
+
+  # Logs, traces and metrics in one container. Start with: docker compose --profile observability up
+  dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:9.5.2
+    profiles: [observability]
+    environment:
+      DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true" # reachable from this machine only
+    ports: ["127.0.0.1:18888:18888"]
+    networks: [backend]
+
+volumes:
+  sqlserver-data:
+  rabbitmq-data:
+
+networks:
+  backend:

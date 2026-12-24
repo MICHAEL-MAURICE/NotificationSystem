@@ -1,0 +1,34 @@
+# Optional: several instances of every service, with two Realtime instances behind a load balancer.
+#   docker compose -f docker-compose.yml -f docker-compose.scaleout.yml up --build
+# Redis is the SignalR backplane. It is needed only because the instance that consumes a message is usually not the
+# instance that holds the user's connection.
+services:
+  redis:
+    image: redis:7.4-alpine
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  realtime:
+    deploy: { replicas: 2 }
+    environment:
+      SignalR__RedisBackplane: redis:6379
+    ports: !reset []
+    depends_on:
+      redis: { condition: service_healthy }
+
+  outbox-worker:
+    deploy: { replicas: 2 }
+
+  fcm-worker:
+    deploy: { replicas: 2 }
+
+  load-balancer:
+    image: nginx:1.28-alpine
+    volumes: ["./docker/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["127.0.0.1:${REALTIME_PORT:-5081}:8080"]
+    networks: [backend]
+    depends_on:
+      realtime: { condition: service_healthy }

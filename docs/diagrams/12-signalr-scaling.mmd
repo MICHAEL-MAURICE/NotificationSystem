@@ -1,0 +1,11 @@
+flowchart LR
+    u1["User A, tab 1"] & u2["User A, tab 2"] & u3["User B"] --> lb["nginx<br/>sticky by token"]
+    lb -- "A1" --> r1
+    lb -- "A2, B" --> r2
+    subgraph rt["Realtime instances"]
+        r1["Instance 1<br/>holds A1"]
+        r2["Instance 2<br/>holds A2 and B"]
+    end
+    q["notifications.signalr.queue"] -- "message for A<br/>goes to one instance" --> r1
+    r1 -- "publish to user A" --> redis[("Redis backplane")]
+    redis -- "every instance pushes to<br/>its own connections of A" --> r1 & r2

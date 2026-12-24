@@ -1,0 +1,27 @@
+flowchart LR
+    client["API clients"]
+    browser["Browser"]
+    subgraph services["Application services"]
+        api["Notification API"]
+        outbox["Outbox publisher worker"]
+        realtime["Realtime service<br/>hub + SignalR consumer"]
+        fcmw["FCM worker"]
+    end
+    db[("SQL Server<br/>source of truth")]
+    subgraph broker["RabbitMQ"]
+        qs["notifications.signalr.queue"]
+        qf["notifications.fcm.queue"]
+    end
+    fcm["FCM"]
+
+    client -- "create" --> api
+    api -- "notification + outbox rows,<br/>one transaction" --> db
+    outbox -- "claim by effective score,<br/>record result" --> db
+    outbox -- "publish with confirms" --> qs & qf
+    qs --> realtime
+    qf --> fcmw
+    realtime -- "claim, result" --> db
+    fcmw -- "claim, result" --> db
+    realtime -- "WebSocket" --> browser
+    fcmw --> fcm
+    browser -- "inbox, catch-up" --> api

@@ -1,0 +1,24 @@
+sequenceDiagram
+    autonumber
+    participant W as OutboxDispatcher
+    participant D as SQL Server
+    participant R as RabbitMQ
+    loop Every second, or at once after a full batch
+        W->>R: Queue depths (MessageCount)
+        Note over W,R: Broker down or queue full: nothing is claimed
+        W->>D: Expired leases become RetryScheduled
+        W->>D: Claim TOP (N) by effective score<br/>UPDLOCK, READPAST, set lease and owner
+        D-->>W: Rows, best first (transaction already over)
+        Note over W: Effective score to priority 0-3
+        par Each message
+            W->>R: Publish (persistent, mandatory)
+            R-->>W: Confirm, reject or return
+        end
+        alt Confirmed
+            W->>D: Published, if still the lease owner
+        else Broker unavailable
+            W->>D: RetryScheduled, attempt not counted
+        else Rejected, unroutable or timed out
+            W->>D: RetryScheduled with backoff, or Failed
+        end
+    end
