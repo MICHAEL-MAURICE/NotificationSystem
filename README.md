@@ -2,7 +2,7 @@
 
 A distributed notification system in .NET 10, built to be **read, run and broken on purpose**. A producer calls one API; users receive the notification in the browser through **SignalR** and on their devices through **Firebase Cloud Messaging (FCM)**. Important notifications go first, waiting ones gain importance, and no accepted notification is lost when a process crashes.
 
-![Architecture](docs/diagrams/Full-digram.png)
+![Architecture](docs/Full-digram.png)
 
 ## Quick start
 
